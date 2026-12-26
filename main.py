@@ -1,126 +1,184 @@
 import os
-import pandas as pd
-from prepare_dataset import build_medquad_dataset
 from preprocessing import demonstrate_preprocessing
-from inverted_index import build_inverted_index
-from boolean_search import evaluate_boolean_query
-from ranked_search import TFIDFRankedRetriever
+from inverted_index import sort_doc_ids
+from query_parser import QuerySyntaxError
+from search_engine import MedicalSearchEngine
 
 
-def sort_doc_ids(doc_ids: set[str]) -> list[str]:
-    """Sort IDs like 'D1', 'D2', 'D10' numerically."""
-    return sorted(doc_ids, key=lambda d: int(d[1:]) if d[1:].isdigit() else d)
+def run_phase1_demo(engine: MedicalSearchEngine) -> None:
+    """Run baseline Phase 1 demonstrations (Steps 3, 4, and 5)."""
+    print("\n" + "=" * 68)
+    demonstrate_preprocessing(engine.dataset_path, doc_id="D36")
 
-
-def run_demo_suite(
-    df: pd.DataFrame,
-    inverted_index: dict[str, set[str]],
-    all_doc_ids: set[str],
-    doc_titles: dict[str, str],
-    ranker: TFIDFRankedRetriever,
-) -> None:
-    """Run all required Phase 1 demonstrations (Steps 3, 4, and 5)."""
-    print("\n" + "=" * 65)
-    demonstrate_preprocessing("dataset/documents.csv", doc_id="D36")
-
-    print("\n" + "=" * 65)
-    print("=== STEP 4: INVERTED INDEX & BOOLEAN SEARCH TESTS ===")
+    print("\n" + "=" * 68)
+    print("=== PHASE 1 STEP 4: INVERTED INDEX & BOOLEAN SEARCH TESTS ===")
     for sample_term in ["diabet", "symptom", "treatment"]:
-        postings = sort_doc_ids(inverted_index.get(sample_term, set()))
+        postings = sort_doc_ids(engine.inverted_index.get(sample_term, set()))
         print(f"Postings['{sample_term}'] ({len(postings)} docs): {postings[:8]}")
 
-    boolean_queries = [
+    for bq in [
         "diabetes AND treatment",
         "diabetes OR insulin",
         "diabetes AND NOT gestational",
         "NOT diabetes",
-    ]
-    for bq in boolean_queries:
-        matches = sort_doc_ids(evaluate_boolean_query(bq, inverted_index, all_doc_ids))
-        print(f"\nBoolean Query: '{bq}' -> {len(matches)} matches")
-        for doc_id in matches[:5]:
-            print(f"  - [{doc_id}] {doc_titles[doc_id]}")
+    ]:
+        res = engine.search(bq, mode="boolean", top_k=5)
+        print(f"\nBoolean Query: '{bq}' -> {res['total_matches']} matches")
+        for item in res["results"]:
+            print(f"  - [{item['doc_id']}] {item['title']}")
 
-    print("\n" + "=" * 65)
-    print("=== STEP 5: TF-IDF & COSINE SIMILARITY RANKING (3 QUERIES) ===")
-    ranked_queries = [
+    print("\n" + "=" * 68)
+    print("=== PHASE 1 STEP 5: TF-IDF & COSINE SIMILARITY RANKING ===")
+    for rq in [
         "diabetes symptoms treatment",
         "prevent heart disease high blood pressure",
         "genetic changes inherited condition",
-    ]
-    for rq in ranked_queries:
-        results = ranker.search(rq, top_k=5)
+    ]:
+        res = engine.search(rq, mode="keyword", top_k=5)
         print(f"\nRanked Query: '{rq}'")
-        for item in results:
+        for item in res["results"]:
             print(
                 f"  Rank {item['rank']} | {item['doc_id']} | "
                 f"Score: {item['score']:.4f} | {item['title']}"
             )
 
 
+def run_phase2_demo(engine: MedicalSearchEngine) -> None:
+    """Run all Phase 2 demonstrations (Steps 1-5)."""
+    print("\n" + "=" * 68)
+    print("=== PHASE 2 STEP 2: EXACT PHRASE & PROXIMITY + EDGE-CASE TESTS ===")
+    phrase_tests = ['"symptoms of diabetes"', '"high blood pressure"', '"diabetes treatment"']
+    for q in phrase_tests:
+        res = engine.search(q, mode="phrase", top_k=5)
+        print(f"\nPhrase Query: {q} -> {res['total_matches']} match(es)")
+        print(f"  Candidate intersection count: {res['trace']['candidate_count']}")
+        for item in res["results"]:
+            print(f"  - [{item['doc_id']}] pos={item['positions']} | {item['title']}")
+
+    prox_tests = ["diabetes NEAR/5 treatment", "blood NEAR/2 pressure", "skin NEAR/2 insulin"]
+    for q in prox_tests:
+        res = engine.search(q, mode="proximity", top_k=5)
+        print(f"\nProximity Query: {q} -> {res['total_matches']} match(es)")
+        for item in res["results"]:
+            print(f"  - [{item['doc_id']}] dist={item['min_distance']} pos={item['positions']} | {item['title']}")
+
+    print("\nEdge-case validation tests:")
+    for bad_q, bad_mode in [
+        ("", "keyword"),
+        ('"high blood pressure', "phrase"),
+        ("diabetes NEAR/abc treatment", "proximity"),
+    ]:
+        try:
+            engine.search(bad_q, mode=bad_mode)
+        except QuerySyntaxError as err:
+            print(f"  Caught expected error for ({bad_mode}, {bad_q!r}): {err}")
+
+    print("\n" + "=" * 68)
+    print("=== PHASE 2 STEP 3: QUERY REFORMULATION (CONTROLLED SYNONYMS) ===")
+    ref = engine.compare_reformulation("blood sugar control", top_k=5)
+    exp = ref["reformulation"]
+    print(f"Original : {exp['original_query']}")
+    print(f"Added    : {exp['added_terms']}")
+    print(f"Revised  : {exp['revised_query']}")
+    print(f"Baseline Top 5     : {[r['doc_id'] for r in ref['baseline']]}")
+    print(f"Reformulated Top 5 : {[r['doc_id'] for r in ref['revised']]}")
+
+    print("\n" + "=" * 68)
+    print("=== PHASE 2 STEP 4: STOPWORD COMPARISON & LOSSLESS COMPRESSION ===")
+    inspect = engine.inspect_text_and_index(
+        doc_id="D36",
+        query="symptoms of diabetes",
+        lookup_term="diabetes",
+        phrase="symptoms of diabetes",
+        run_reload_check=True,
+    )
+    sw = inspect["stopword_comparison"]
+    print(f"Doc D36 tokens: kept={sw['doc_kept_count']}, after removal={sw['doc_removed_count']} ({sw['doc_tokens_removed']} removed, {sw['doc_reduction_pct']}% reduction)")
+    print(f"Query kept   : {sw['kept_terms_str']} (exact match={sw['exact_match_kept']})")
+    print(f"Query removed: {sw['removed_terms_str']} (exact match={sw['exact_match_removed']})")
+
+    comp = engine.compression_report()
+    print(
+        f"\nCompression: S={comp['original_bytes']:,} bytes | C={comp['compressed_bytes']:,} bytes | "
+        f"Ratio={comp['compression_ratio']}:1 | Saved={comp['space_saving_pct']}% | Equal={comp['verified_equal']}"
+    )
+
+    print("\n" + "=" * 68)
+    print("=== PHASE 2 STEP 5: POSITIONAL INDEX SAVE/RELOAD CHECK ===")
+    rv = inspect["reload_verification"]
+    print(f"Phrase       : '{rv['phrase']}'")
+    print(f"Before reload: {rv['matches_before']}")
+    print(f"After reload : {rv['matches_after']}")
+    print(f"Identical    : {rv['identical_results']} | Index dict equal: {rv['index_equal']}")
+
+    print("\n" + "=" * 68)
+    print("=== PHASE 2 STEP 1: 5-QUERY EVALUATION (P@5, R@5, F1@5) ===")
+    ev = engine.evaluation_report()
+    for q in ev["queries"]:
+        b, r = q["baseline"], q["reformulated"]
+        print(
+            f"{q['query_id']} '{q['query_text']}' (+{q['added_terms']}) | "
+            f"Base: {b['precision']:.2f}/{b['recall']:.2f}/{b['f1']:.2f} | "
+            f"Ref: {r['precision']:.2f}/{r['recall']:.2f}/{r['f1']:.2f} | {q['outcome']}"
+        )
+    mb, mr = ev["means"]["baseline"], ev["means"]["reformulated"]
+    print(
+        f"MEAN | Base: {mb['precision']:.3f}/{mb['recall']:.3f}/{mb['f1']:.3f} | "
+        f"Ref: {mr['precision']:.3f}/{mr['recall']:.3f}/{mr['f1']:.3f}"
+    )
+    print(f"Saved evaluation CSVs in: {ev['results_path']}")
+
+
 def main() -> None:
-    dataset_path = "dataset/documents.csv"
-    if not os.path.exists(dataset_path):
-        print("Building cleaned MedQuAD dataset...")
-        build_medquad_dataset(output_path=dataset_path, sample_size=500, random_state=42)
-
-    df = pd.read_csv(dataset_path)
-    print(f"Loaded {len(df)} documents from '{dataset_path}'.")
-
-    # Build Inverted Index (Boolean branch)
-    inverted_index, all_doc_ids, doc_titles = build_inverted_index(df)
-    print(f"Built inverted index with {len(inverted_index)} unique stemmed terms.")
-
-    # Fit TF-IDF Vectorizer (Ranked branch)
-    ranker = TFIDFRankedRetriever(remove_stopwords=True)
-    ranker.fit(df)
-    print("Fitted TF-IDF vectorizer on document corpus.")
+    engine = MedicalSearchEngine(base_dir=os.path.dirname(os.path.abspath(__file__)))
+    s = engine.summary()
+    src = "reloaded from disk" if s["loaded_from_disk"] else "built & saved"
+    print(
+        f"Loaded {s['documents']} documents | Boolean terms: {s['boolean_terms']} | "
+        f"Positional terms: {s['positional_terms']} ({src})."
+    )
 
     while True:
-        print("\n--- MedQuAD Information Retrieval System (Phase 1) ---")
-        print("1. Run Full Phase 1 Demo (Steps 3, 4, and 5)")
-        print("2. Boolean Search (AND / OR / NOT)")
-        print("3. Ranked Search (TF-IDF + Cosine Similarity)")
-        print("4. Exit")
-        choice = input("Select an option (1-4): ").strip()
+        print("\n--- MedQuAD Information Retrieval System (Phase 2) ---")
+        print("1. Run Full Phase 1 Demo (Baseline)")
+        print("2. Run Full Phase 2 Demo (Phrase, Proximity, Reformulation, Compression, Reload, Eval)")
+        print("3. Interactive Search (Keyword / Boolean / Exact Phrase / Proximity)")
+        print("4. Run & Export Evaluation CSV (5 Queries)")
+        print("5. Exit")
+        choice = input("Select an option (1-5): ").strip()
 
         if choice == "1":
-            run_demo_suite(df, inverted_index, all_doc_ids, doc_titles, ranker)
-
+            run_phase1_demo(engine)
         elif choice == "2":
-            query = input("Enter Boolean query (e.g., diabetes AND treatment): ").strip()
-            if not query:
-                print("Empty query entered. Please type a valid Boolean query.")
-                continue
-            try:
-                matches = sort_doc_ids(evaluate_boolean_query(query, inverted_index, all_doc_ids))
-                print(f"Found {len(matches)} matching document(s):")
-                for doc_id in matches[:10]:
-                    print(f"  - [{doc_id}] {doc_titles[doc_id]}")
-            except ValueError as err:
-                print(f"Query Error: {err}")
-
+            run_phase2_demo(engine)
         elif choice == "3":
-            query = input("Enter search query (e.g., diabetes symptoms treatment): ").strip()
-            if not query:
-                print("Empty query entered. Please type a search query.")
-                continue
-            results = ranker.search(query, top_k=5)
-            if not results:
-                print("No matching documents found (score > 0).")
-            else:
-                print(f"Top {len(results)} Ranked Results:")
-                for item in results:
-                    print(
-                        f"  Rank {item['rank']} | {item['doc_id']} | "
-                        f"Score: {item['score']:.4f} | {item['title']}"
-                    )
-
+            mode = input("Mode [keyword / boolean / phrase / proximity] (default keyword): ").strip().lower() or "keyword"
+            query = input("Enter query: ").strip()
+            use_ref = False
+            if mode == "keyword":
+                use_ref = input("Apply synonym reformulation? (y/n, default n): ").strip().lower() == "y"
+            try:
+                res = engine.search(query, mode=mode, top_k=5, apply_reformulation=use_ref)
+                if mode == "keyword" and res["reformulation"]["applied"]:
+                    print(f"Expanded Query: {res['effective_query']} (added: {res['reformulation']['added_terms']})")
+                print(f"Matches: {res['total_matches']} (showing {res['showing']})")
+                if res["message"]:
+                    print(res["message"])
+                for idx, item in enumerate(res["results"], 1):
+                    score_txt = f" | Score: {item['score']:.4f}" if "score" in item else ""
+                    pos_txt = f" | pos={item['positions']}" if "positions" in item else ""
+                    dist_txt = f" | dist={item['min_distance']}" if "min_distance" in item else ""
+                    print(f"  {idx}. [{item['doc_id']}]{score_txt}{dist_txt}{pos_txt} | {item['title']}")
+            except QuerySyntaxError as err:
+                print(f"Query Error: {err}")
         elif choice == "4":
+            ev = engine.evaluation_report()
+            print(f"Saved evaluation results to {ev['results_path']}")
+        elif choice == "5":
             print("Exiting MedQuAD IR System.")
             break
         else:
-            print("Invalid selection. Choose 1, 2, 3, or 4.")
+            print("Invalid selection. Please choose 1-5.")
 
 
 if __name__ == "__main__":

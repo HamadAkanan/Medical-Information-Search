@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medical Information Search — Phase 2</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#home" data-tab="home">
+        <span class="brand-dot" aria-hidden="true">+</span>
+        <span>Medical Information Search</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation">☰</button>
+      <nav class="nav" id="mainNav">
+        <button class="nav-btn active" data-tab="home" type="button">Home</button>
+        <button class="nav-btn" data-tab="search" type="button">Search</button>
+        <button class="nav-btn" data-tab="reformulation" type="button">Reformulation</button>
+        <button class="nav-btn" data-tab="index" type="button">Text &amp; Index</button>
+        <button class="nav-btn" data-tab="compression" type="button">Compression</button>
+        <button class="nav-btn" data-tab="evaluation" type="button">Evaluation</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: HOME -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="hero-card">
+        <p class="eyebrow">Al al-Bayt University · IR Systems (902333) · Phase 2</p>
+        <h1>Explore the MedQuAD Search Engine</h1>
+        <p class="subtitle">
+          A clean, unified interface for Boolean retrieval, TF-IDF cosine ranking, exact phrase &amp;
+          proximity queries, medical synonym expansion, positional index compression, and 5-query evaluation.
+        </p>
+        <div class="stat-row">
+          <span class="stat-pill"><strong>{{ summary.documents }}</strong> documents (D1–D{{ summary.documents }})</span>
+          <span class="stat-pill"><strong>{{ summary.boolean_terms }}</strong> Boolean terms</span>
+          <span class="stat-pill"><strong>{{ summary.positional_terms }}</strong> positional terms</span>
+          <span class="stat-pill">{{ "Index reloaded from disk" if summary.loaded_from_disk else "Index built &amp; saved" }}</span>
+        </div>
+      </div>
+
+      <div class="feature-grid">
+        <button class="feature-card" data-tab="search" type="button">
+          <h3>Search</h3>
+          <p>Run Keyword (TF-IDF), Boolean, Exact Phrase, and NEAR/k Proximity queries with snippets and scores.</p>
+          <span class="card-link">Open Search →</span>
+        </button>
+        <button class="feature-card" data-tab="reformulation" type="button">
+          <h3>Reformulation</h3>
+          <p>Compare baseline vs. controlled medical synonym expansion side by side.</p>
+          <span class="card-link">Open Reformulation →</span>
+        </button>
+        <button class="feature-card" data-tab="index" type="button">
+          <h3>Text &amp; Index</h3>
+          <p>Compare stopword settings, inspect positional postings, and verify disk save &amp; reload.</p>
+          <span class="card-link">Open Text &amp; Index →</span>
+        </button>
+        <button class="feature-card" data-tab="compression" type="button">
+          <h3>Compression</h3>
+          <p>Measure lossless JSON vs. gzip byte size, compression ratio, and space saved.</p>
+          <span class="card-link">Open Compression →</span>
+        </button>
+        <button class="feature-card" data-tab="evaluation" type="button">
+          <h3>Evaluation</h3>
+          <p>Review Precision@5, Recall@5, and F1@5 across 5 judged test queries.</p>
+          <span class="card-link">Open Evaluation →</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 2: SEARCH -->
+    <section id="tab-search" class="tab-panel">
+      <div class="section-head">
+        <h1>Search &amp; Query Modes</h1>
+        <p>Select a retrieval mode, run a query, or click a verified example below.</p>
+      </div>
+
+      <form id="searchForm" class="search-card" novalidate>
+        <div class="search-row">
+          <input
+            id="searchInput"
+            type="text"
+            class="input-lg"
+            placeholder='Try: diabetes symptoms treatment, "high blood pressure", or diabetes NEAR/5 treatment'
+            autocomplete="off"
+          />
+          <select id="searchMode" class="select-md" aria-label="Search mode">
+            <option value="keyword">Keyword (Ranked)</option>
+            <option value="boolean">Boolean (AND/OR/NOT)</option>
+            <option value="phrase">Exact Phrase</option>
+            <option value="proximity">Proximity (NEAR/k)</option>
+          </select>
+          <button class="btn-primary" type="submit">Search</button>
+        </div>
+
+        <div class="controls-row">
+          <label class="inline-ctrl" for="topK">
+            <span>Top results:</span>
+            <select id="topK" class="select-sm">
+              <option value="3">3</option>
+              <option value="5" selected>5</option>
+              <option value="10">10</option>
+            </select>
+          </label>
+          <label class="inline-ctrl toggle-wrap" id="reformulateToggleWrap" for="reformulateToggle">
+            <input type="checkbox" id="reformulateToggle" />
+            <span>Apply query reformulation (synonyms)</span>
+          </label>
+          <span class="mode-hint" id="modeHint">Ranks documents using fitted TF-IDF vectors &amp; cosine similarity.</span>
+        </div>
+      </form>
+
+      <div class="chip-bar">
+        <span class="chip-label">Quick tests:</span>
+        <button class="chip" data-mode="keyword" data-ref="false" data-q="diabetes symptoms treatment" type="button">diabetes symptoms treatment</button>
+        <button class="chip" data-mode="keyword" data-ref="true" data-q="blood sugar control" type="button">blood sugar control (+synonyms)</button>
+        <button class="chip" data-mode="boolean" data-ref="false" data-q="diabetes AND NOT gestational" type="button">diabetes AND NOT gestational</button>
+        <button class="chip" data-mode="phrase" data-ref="false" data-q='"symptoms of diabetes"' type="button">"symptoms of diabetes"</button>
+        <button class="chip" data-mode="phrase" data-ref="false" data-q='"high blood pressure"' type="button">"high blood pressure"</button>
+        <button class="chip" data-mode="proximity" data-ref="false" data-q="diabetes NEAR/5 treatment" type="button">diabetes NEAR/5 treatment</button>
+        <button class="chip chip-muted" data-mode="phrase" data-ref="false" data-q='"diabetes treatment"' type="button">"diabetes treatment" (0 match)</button>
+      </div>
+
+      <div id="searchAlert" class="alert hidden" role="alert"></div>
+      <div id="searchMeta" class="meta-bar hidden"></div>
+      <div id="searchResults" class="results-list"></div>
+    </section>
+
+    <!-- TAB 3: REFORMULATION -->
+    <section id="tab-reformulation" class="tab-panel">
+      <div class="section-head">
+        <h1>Query Reformulation</h1>
+        <p>Controlled medical synonym expansion adds up to 2 related clinical terms to bridge vocabulary mismatch.</p>
+      </div>
+
+      <form id="refForm" class="search-card" novalidate>
+        <div class="search-row">
+          <input id="refInput" type="text" class="input-lg" value="blood sugar control" placeholder="Enter a ranked medical query..." />
+          <button class="btn-primary" type="submit">Compare</button>
+        </div>
+      </form>
+
+      <div class="chip-bar">
+        <span class="chip-label">Try:</span>
+        <button class="chip ref-chip" data-q="blood sugar control" type="button">blood sugar control</button>
+        <button class="chip ref-chip" data-q="kidney disease" type="button">kidney disease</button>
+        <button class="chip ref-chip" data-q="diabetes symptoms treatment" type="button">diabetes symptoms treatment</button>
+        <button class="chip ref-chip" data-q="lung cancer" type="button">lung cancer</button>
+        <button class="chip ref-chip" data-q="inherited syndrome" type="button">inherited syndrome</button>
+      </div>
+
+      <div id="refAlert" class="alert hidden" role="alert"></div>
+      <div id="refContent" class="hidden">
+        <div class="two-col">
+          <div class="info-card">
+            <span class="label-sm">Original Query</span>
+            <p class="query-display" id="refOriginal"></p>
+          </div>
+          <div class="info-card accent-card">
+            <span class="label-sm">Expanded Query</span>
+            <p class="query-display" id="refRevised"></p>
+          </div>
+        </div>
+        <div class="pill-line" id="refAddedLine"></div>
+
+        <div class="two-col">
+          <div class="panel-card">
+            <h3>Baseline Top 5</h3>
+            <div id="refBaselineList" class="mini-rank-list"></div>
+          </div>
+          <div class="panel-card">
+            <h3>Reformulated Top 5 <span class="badge-soft">New highlighted</span></h3>
+            <div id="refRevisedList" class="mini-rank-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TEXT & INDEX -->
+    <section id="tab-index" class="tab-panel">
+      <div class="section-head">
+        <h1>Text Processing &amp; Positional Index</h1>
+        <p>Inspect stopword effects with original positions preserved, browse positional postings, and verify disk save/reload.</p>
+      </div>
+
+      <form id="indexForm" class="search-card" novalidate>
+        <div class="grid-form">
+          <label class="field">
+            <span>Sample document</span>
+            <select id="idxDocId" class="select-md">
+              <option value="D36" selected>D36 — Diabetes Symptoms</option>
+              <option value="D31">D31 — Prevent Diabetes Problems</option>
+              <option value="D51">D51 — Type 2 Diabetes Risk</option>
+              <option value="D355">D355 — Gestational Diabetes</option>
+              <option value="D297">D297 — Diabetic Kidney Disease</option>
+              <option value="D117">D117 — Prevent Heart Failure</option>
+              <option value="D170">D170 — Kidney Disease Treatments</option>
+              <option value="D1">D1 — Childhood Liver Cancer</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Stopword test query</span>
+            <input id="idxQuery" type="text" class="input-md" value="symptoms of diabetes" />
+          </label>
+          <label class="field">
+            <span>Postings term lookup</span>
+            <input id="idxTerm" type="text" class="input-md" value="diabetes" />
+          </label>
+          <label class="field">
+            <span>Phrase reload test</span>
+            <input id="idxPhrase" type="text" class="input-md" value="symptoms of diabetes" />
+          </label>
+        </div>
+        <div class="controls-row">
+          <button class="btn-primary" type="submit">Inspect</button>
+          <button class="btn-secondary" id="verifyReloadBtn" type="button">Verify Save &amp; Reload</button>
+        </div>
+      </form>
+
+      <div id="indexContent">
+        <div class="panel-card">
+          <div class="card-head-inline">
+            <h3 id="idxDocTitle">Loading document...</h3>
+            <span class="badge-cat" id="idxDocCat"></span>
+          </div>
+          <p class="snippet-muted" id="idxDocSnippet"></p>
+          <div class="two-col">
+            <div class="sub-box">
+              <span class="label-sm">Stopwords Kept (<span id="idxKeptCount">0</span> tokens)</span>
+              <p class="token-str" id="idxDocKept"></p>
+              <p class="tiny-note">Query: <strong id="idxQKept"></strong> · Sequence match: <strong id="idxMatchKept"></strong></p>
+            </div>
+            <div class="sub-box">
+              <span class="label-sm">Stopwords Removed (<span id="idxRemCount">0</span> tokens, −<span id="idxPct">0</span>%)</span>
+              <p class="token-str" id="idxDocRem"></p>
+              <p class="tiny-note">Query: <strong id="idxQRem"></strong> · Sequence match: <strong id="idxMatchRem"></strong></p>
+            </div>
+          </div>
+          <p class="note-banner" id="idxExplanation"></p>
+        </div>
+
+        <div class="two-col">
+          <div class="panel-card">
+            <h3>Positional Postings: <span class="mono-pill" id="idxPostTerm">diabetes</span></h3>
+            <p class="tiny-note">Stemmed key: <strong id="idxPostKey"></strong> · Appears in <strong id="idxPostDf">0</strong> documents (showing first 10)</p>
+            <div id="idxPostingsTable" class="postings-list"></div>
+          </div>
+          <div class="panel-card">
+            <h3>Phrase Trace &amp; Reload Verification</h3>
+            <p class="tiny-note">Phrase: <strong id="idxTracePhrase"></strong> · Candidate doc intersection: <strong id="idxTraceCands">0</strong></p>
+            <div id="idxTraceCounts" class="pill-line compact"></div>
+            <p class="tiny-note">Matched documents: <strong id="idxTraceMatches">—</strong></p>
+            <div id="reloadResultBox" class="reload-box hidden"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: COMPRESSION -->
+    <section id="tab-compression" class="tab-panel">
+      <div class="section-head">
+        <h1>Index Compression</h1>
+        <p>Lossless JSON serialization compressed with gzip and verified for exact dictionary equality.</p>
+      </div>
+
+      <div class="panel-card">
+        <div class="bar-group">
+          <div class="bar-row">
+            <span class="bar-label">Original JSON (S)</span>
+            <div class="bar-track"><div class="bar-fill" id="barOriginal" style="width: 100%;"></div></div>
+            <span class="bar-value" id="valOriginal">—</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">Compressed gzip (C)</span>
+            <div class="bar-track"><div class="bar-fill bar-accent" id="barCompressed" style="width: 34%;"></div></div>
+            <span class="bar-value" id="valCompressed">—</span>
+          </div>
+        </div>
+        <p class="tiny-note">Vocabulary: <strong id="compVocab">—</strong> stemmed terms across <strong id="compDocs">—</strong> documents.</p>
+      </div>
+
+      <div class="two-col">
+        <div class="stat-card">
+          <span class="label-sm">Compression Ratio (S / C)</span>
+          <div class="big-num" id="compRatio">—</div>
+        </div>
+        <div class="stat-card">
+          <span class="label-sm">Space Saved (1 − C / S)</span>
+          <div class="big-num" id="compSaved">—</div>
+        </div>
+      </div>
+
+      <div id="compVerifyBanner" class="verify-banner">Checking lossless restoration...</div>
+      <p class="note-banner" id="compSmallNote"></p>
+    </section>
+
+    <!-- TAB 6: EVALUATION -->
+    <section id="tab-evaluation" class="tab-panel">
+      <div class="section-head">
+        <h1>Search Evaluation (5 Queries, Cutoff k = 5)</h1>
+        <p>Fixed corpus (D1–D500), fixed title-based relevance judgments, and fixed TF-IDF ranker. Precision@5 always divides by 5.</p>
+      </div>
+
+      <div class="three-col" id="evalMeanCards">
+        <div class="stat-card compact">
+          <span class="label-sm">Mean Precision@5</span>
+          <div class="mean-pair"><span id="meanBaseP">—</span> → <strong id="meanRefP">—</strong></div>
+        </div>
+        <div class="stat-card compact">
+          <span class="label-sm">Mean Recall@5</span>
+          <div class="mean-pair"><span id="meanBaseR">—</span> → <strong id="meanRefR">—</strong></div>
+        </div>
+        <div class="stat-card compact">
+          <span class="label-sm">Mean F1@5</span>
+          <div class="mean-pair"><span id="meanBaseF">—</span> → <strong id="meanRefF">—</strong></div>
+        </div>
+      </div>
+
+      <div class="panel-card table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Original Query</th>
+              <th>Added</th>
+              <th>Base P/R/F1@5</th>
+              <th>Ref P/R/F1@5</th>
+              <th>Outcome</th>
+            </tr>
+          </thead>
+          <tbody id="evalTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="evalDetailCard" class="panel-card hidden">
+        <div class="card-head-inline">
+          <h3 id="evalDetailTitle">Query Details</h3>
+          <span id="evalOutcomeBadge" class="outcome-badge"></span>
+        </div>
+        <p class="tiny-note"><strong>Information need:</strong> <span id="evalInfoNeed"></span></p>
+        <p class="tiny-note"><strong>Relevance rule:</strong> <span id="evalRule"></span> (<span id="evalRelCount">0</span> judged relevant docs)</p>
+        <p class="note-banner" id="evalNotes"></p>
+
+        <div class="two-col">
+          <div>
+            <h4>Baseline Top 5 <span class="badge-soft-green">Green = Relevant</span></h4>
+            <div id="evalBaseList" class="mini-rank-list"></div>
+          </div>
+          <div>
+            <h4>Reformulated Top 5 <span class="badge-soft-green">Green = Relevant</span></h4>
+            <div id="evalRefList" class="mini-rank-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>MedQuAD Medical Information Search · Hamad Azzam Aknan &amp; Elias Mohammad Alrefaii · Academic IR demonstration only (not medical advice).</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

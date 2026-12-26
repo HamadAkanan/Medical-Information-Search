@@ -62,7 +62,7 @@ def evaluate_boolean_query(
 ) -> set[str]:
     """
     Parse and evaluate a Boolean query supporting AND, OR, NOT, and AND NOT.
-    Example queries:
+    Examples:
       - 'diabetes AND treatment'
       - 'diabetes OR insulin'
       - 'diabetes AND NOT gestational'
@@ -73,27 +73,48 @@ def evaluate_boolean_query(
 
     tokens = query.strip().split()
     upper_tokens = [t.upper() for t in tokens]
+    operators = {"AND", "OR", "NOT"}
+
+    # Reject dangling binary operators or empty operands
+    if upper_tokens[-1] in operators:
+        raise ValueError(
+            f"Incomplete Boolean query: missing term after '{upper_tokens[-1]}'."
+        )
+    if upper_tokens[0] in {"AND", "OR"}:
+        raise ValueError(
+            f"Invalid Boolean query: cannot start with '{upper_tokens[0]}'."
+        )
 
     # Case 1: Leading unary NOT (e.g., "NOT diabetes")
-    if upper_tokens[0] == "NOT" and len(tokens) == 2:
+    if upper_tokens[0] == "NOT" and len(tokens) == 2 and upper_tokens[1] not in operators:
         return boolean_not(tokens[1], inverted_index, all_doc_ids)
 
     # Case 2: Binary expression with AND NOT (e.g., "diabetes AND NOT gestational")
-    if len(tokens) == 4 and upper_tokens[1] == "AND" and upper_tokens[2] == "NOT":
+    if (
+        len(tokens) == 4
+        and upper_tokens[1] == "AND"
+        and upper_tokens[2] == "NOT"
+        and upper_tokens[0] not in operators
+        and upper_tokens[3] not in operators
+    ):
         return boolean_not(tokens[3], inverted_index, all_doc_ids, include_term=tokens[0])
 
     # Case 3: Chained AND query (e.g., "diabetes AND symptoms AND treatment")
     if "AND" in upper_tokens and "OR" not in upper_tokens and "NOT" not in upper_tokens:
-        terms = [t for t in tokens if t.upper() != "AND"]
+        if len(tokens) % 2 == 0 or any(upper_tokens[i] != "AND" for i in range(1, len(tokens), 2)):
+            raise ValueError("Invalid AND syntax. Use: term1 AND term2 [AND term3].")
+        terms = [tokens[i] for i in range(0, len(tokens), 2)]
         return boolean_and(terms, inverted_index)
 
     # Case 4: Chained OR query (e.g., "diabetes OR cancer")
     if "OR" in upper_tokens and "AND" not in upper_tokens and "NOT" not in upper_tokens:
-        terms = [t for t in tokens if t.upper() != "OR"]
+        if len(tokens) % 2 == 0 or any(upper_tokens[i] != "OR" for i in range(1, len(tokens), 2)):
+            raise ValueError("Invalid OR syntax. Use: term1 OR term2 [OR term3].")
+        terms = [tokens[i] for i in range(0, len(tokens), 2)]
         return boolean_or(terms, inverted_index)
 
     # Case 5: Single keyword lookup
-    if len(tokens) == 1:
+    if len(tokens) == 1 and upper_tokens[0] not in operators:
         return _term_postings(tokens[0], inverted_index)
 
     raise ValueError(
