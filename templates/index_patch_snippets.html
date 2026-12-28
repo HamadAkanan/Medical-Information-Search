@@ -1,0 +1,34 @@
+<!-- =====================================================================
+     MANUAL EDIT SNIPPETS FOR templates/index.html
+     (Or run `python apply_theme.py` to apply all four automatically!)
+     ===================================================================== -->
+
+<!-- 1) INSIDE <head> — paste RIGHT BELOW your existing style.css <link> -->
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+
+<!-- 2) INSIDE <header> -> .brand — paste RIGHT BEFORE <h1>Medical Information Search</h1> -->
+<img src="{{ url_for('static', filename='logo.svg') }}"
+     data-logo-dir="{{ url_for('static', filename='') }}"
+     alt="Medical Information Search logo"
+     class="brand-logo-img">
+
+<!-- 3) INSIDE <header> — paste right before </header> -->
+<div class="header-tools" aria-label="Appearance and display controls">
+  <div class="theme-pills" role="group" aria-label="Switch color theme">
+    <button type="button" class="theme-dot is-current" data-set-theme="berry" title="Berry &amp; Plum" aria-label="Berry and Plum theme" aria-pressed="true"></button>
+    <button type="button" class="theme-dot" data-set-theme="crimson" title="Cardiology Crimson" aria-label="Cardiology Crimson theme" aria-pressed="false"></button>
+    <button type="button" class="theme-dot" data-set-theme="orchid" title="Orchid &amp; Rose" aria-label="Orchid and Rose theme" aria-pressed="false"></button>
+  </div>
+  <span class="header-divider" aria-hidden="true"></span>
+  <button type="button" class="fullscreen-btn" data-toggle-fullscreen title="Enter full screen (F11)" aria-pressed="false">
+    <span aria-hidden="true">&#x26F6;</span>
+    <span class="fs-label">Full Screen</span>
+  </button>
+</div>
+
+<!-- 4) RIGHT BEFORE </body> -->
+<script src="{{ url_for('static', filename='theme-switcher.js') }}" defer></script>
