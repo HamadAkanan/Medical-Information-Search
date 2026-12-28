@@ -4,14 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Medical Information Search — Phase 2</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#home" data-tab="home">
-        <span class="brand-dot" aria-hidden="true">+</span>
-        <span>Medical Information Search</span>
+        <img src="{{ url_for('static', filename='logo.svg') }}?v=2"
+             data-logo-dir="{{ url_for('static', filename='') }}"
+             alt="Medical Information Search logo"
+             class="brand-logo-img" />
+        <span class="brand-text">
+          <span class="brand-title">Medical Information Search</span>
+          <span class="brand-sub">MedQuAD · Phase 2 Engine</span>
+        </span>
       </a>
       <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation">☰</button>
       <nav class="nav" id="mainNav">
@@ -22,6 +32,18 @@
         <button class="nav-btn" data-tab="compression" type="button">Compression</button>
         <button class="nav-btn" data-tab="evaluation" type="button">Evaluation</button>
       </nav>
+      <div class="header-tools" aria-label="Theme and display controls">
+        <div class="theme-pills" role="group" aria-label="Switch color theme">
+          <button type="button" class="theme-dot is-current" data-set-theme="berry" title="Berry &amp; Plum" aria-label="Berry and Plum theme" aria-pressed="true"></button>
+          <button type="button" class="theme-dot" data-set-theme="crimson" title="Cardiology Crimson" aria-label="Cardiology Crimson theme" aria-pressed="false"></button>
+          <button type="button" class="theme-dot" data-set-theme="orchid" title="Orchid &amp; Rose" aria-label="Orchid and Rose theme" aria-pressed="false"></button>
+        </div>
+        <span class="header-divider" aria-hidden="true"></span>
+        <button type="button" class="fullscreen-btn" data-toggle-fullscreen title="Enter full screen (F11)" aria-pressed="false">
+          <span aria-hidden="true">&#x26F6;</span>
+          <span class="fs-label">Full</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -29,7 +51,16 @@
     <!-- TAB 1: HOME -->
     <section id="tab-home" class="tab-panel active">
       <div class="hero-card">
-        <p class="eyebrow">Al al-Bayt University · IR Systems (902333) · Phase 2</p>
+        <div class="hero-top-row">
+          <img src="{{ url_for('static', filename='logo.svg') }}?v=2"
+               data-logo-dir="{{ url_for('static', filename='') }}"
+               alt=""
+               class="hero-emblem" />
+          <div>
+            <p class="eyebrow">Al al-Bayt University · IR Systems (902333) · Phase 2</p>
+            <p class="hero-team">Hamad Azzam Aknan &amp; Elias Mohammad Alrefaii</p>
+          </div>
+        </div>
         <h1>Explore the MedQuAD Search Engine</h1>
         <p class="subtitle">
           A clean, unified interface for Boolean retrieval, TF-IDF cosine ranking, exact phrase &amp;
@@ -364,5 +395,6 @@
   </footer>
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ url_for('static', filename='theme-switcher.js') }}?v=2" defer></script>
 </body>
 </html>

@@ -3,9 +3,9 @@
   const STORAGE_KEY = "mis-theme";
   const VALID_THEMES = ["berry", "crimson", "orchid"];
   const LOGO_FILES = {
-    berry: "logo.svg",
-    crimson: "logo-crimson.svg",
-    orchid: "logo-orchid.svg",
+    berry: "logo.svg?v=2",
+    crimson: "logo-crimson.svg?v=2",
+    orchid: "logo-orchid.svg?v=2",
   };
 
   const root = document.documentElement;
@@ -21,7 +21,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, selected);
     } catch (_) {
-      // Ignore storage errors inside restricted iframes
+      // Ignore storage restrictions inside sandboxed iframes
     }
 
     document.querySelectorAll("[data-set-theme]").forEach(function (btn) {
@@ -30,12 +30,10 @@
       btn.setAttribute("aria-pressed", isCurrent ? "true" : "false");
     });
 
-    // Dynamically swap the header SVG logo badge when data-logo-dir is provided
-    const logoImg = document.querySelector(".brand-logo-img[data-logo-dir]");
-    if (logoImg) {
-      const base = logoImg.dataset.logoDir.replace(/\/+$/, "");
-      logoImg.src = base + "/" + LOGO_FILES[selected];
-    }
+    document.querySelectorAll("[data-logo-dir]").forEach(function (img) {
+      const base = img.dataset.logoDir.replace(/\/+$/, "");
+      img.src = base + "/" + LOGO_FILES[selected];
+    });
   }
 
   function initThemeControls() {
@@ -53,7 +51,6 @@
       });
     });
 
-    // Optional browser Fullscreen toggle for demo recordings
     const fsBtn = document.querySelector("[data-toggle-fullscreen]");
     if (fsBtn) {
       const label = fsBtn.querySelector(".fs-label");
@@ -62,13 +59,13 @@
         const active = Boolean(document.fullscreenElement);
         fsBtn.setAttribute("aria-pressed", active ? "true" : "false");
         fsBtn.title = active ? "Exit full screen (Esc)" : "Enter full screen (F11)";
-        if (label) label.textContent = active ? "Exit Full" : "Full Screen";
+        if (label) label.textContent = active ? "Exit" : "Full";
       }
 
       fsBtn.addEventListener("click", function () {
         if (!document.fullscreenElement) {
           root.requestFullscreen?.().catch(function () {
-            // Silently ignore if iframe policy blocks fullscreen; use F11 in a new tab
+            // Iframe blocks requestFullscreen; use Open Full-Screen Tab + F11
           });
         } else {
           document.exitFullscreen?.();

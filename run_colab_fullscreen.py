@@ -1,14 +1,8 @@
 """
-Optional Google Colab full-screen launcher for Medical-Information-Search.
+Google Colab Full-Screen Launcher for Medical-Information-Search.
 
 Avoids duplicate-port crashes on re-run, skips the cramped inline iframe by
-default, and prints a clear clickable button that opens the app in its own
-dedicated browser tab ready for F11 / Full Screen recording.
-
-Usage inside a Colab cell:
-    from run_colab_fullscreen import launch
-    launch(port=5000)                    # Full-tab button only (recommended)
-    launch(port=5000, show_iframe=True)  # Also show inline Colab preview
+default, and renders a clear button to open the live app in its own tab.
 """
 
 import socket
@@ -32,7 +26,7 @@ def _start_server(port: int) -> None:
         app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False, threaded=True)
 
     threading.Thread(target=_run, daemon=True).start()
-    for _ in range(25):
+    for _ in range(30):
         if _port_in_use(port):
             break
         time.sleep(0.2)
@@ -51,7 +45,7 @@ def launch(port: int = 5000, show_iframe: bool = False) -> None:
             <div style="font-family:system-ui,sans-serif;padding:14px 18px;border-radius:12px;
                         background:linear-gradient(135deg,#3c0f33,#7c1d59);color:#fff;margin:8px 0;">
               <div style="font-size:15px;font-weight:700;margin-bottom:6px;">
-                Medical Information Search is running on port {port}
+                Medical Information Search is live on port {port}
               </div>
               <a href="{proxy_url}" target="_blank" rel="noopener noreferrer"
                  style="display:inline-block;padding:8px 16px;background:#fff;color:#6b1b4e;
@@ -59,7 +53,7 @@ def launch(port: int = 5000, show_iframe: bool = False) -> None:
                 Open Full-Screen Tab &#x2197;
               </a>
               <span style="font-size:13px;opacity:0.9;">
-                Tip: click the button above, then press <b>F11</b> (or the header <b>Full Screen</b> button).
+                Click above, then press <b>F11</b> (or the header <b>Full</b> button).
               </span>
             </div>
             """))
@@ -68,9 +62,8 @@ def launch(port: int = 5000, show_iframe: bool = False) -> None:
 
         if show_iframe:
             output.serve_kernel_port_as_iframe(port, height=820)
-
     except ImportError:
-        print(f"Running locally — open http://127.0.0.1:{port} in your browser.")
+        print(f"Running locally -> open http://127.0.0.1:{port} in your browser.")
 
 
 if __name__ == "__main__":
